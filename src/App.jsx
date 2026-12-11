@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
-import { Download, Link2, Sun, Moon, ShieldCheck, Clipboard, CircleHelp } from 'lucide-react';
+import { Clipboard as NativeClipboard } from '@capacitor/clipboard';
+import { AppLauncher } from '@capacitor/app-launcher';
+import { Download, Link2, Sun, Moon, ShieldCheck, Clipboard, CircleHelp, FolderOpen } from 'lucide-react';
 
 function getFileName(url) {
   const raw = decodeURIComponent(new URL(url).pathname.split('/').pop() || 'mediagrab-file');
@@ -15,8 +17,40 @@ export default function App() {
   const [busy, setBusy] = useState(false);
 
   const paste = async () => {
-    try { setUrl(await navigator.clipboard.readText()); setMessage('لینک جای‌گذاری شد.'); }
-    catch { setMessage('دسترسی به کلیپ‌بورد ممکن نیست؛ لینک را دستی وارد کنید.'); }
+    try {
+      let text = '';
+      if (Capacitor.isNativePlatform()) {
+        const clip = await NativeClipboard.read();
+        text = clip.value || '';
+      } else {
+        text = await navigator.clipboard.readText();
+      }
+      if (!text.trim()) { setMessage('متن یا لینکی در کلیپ‌بورد نیست.'); return; }
+      setUrl(text.trim());
+      setMessage('لینک از کلیپ‌بورد جای‌گذاری شد.');
+    } catch {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text.trim()) { setUrl(text.trim()); setMessage('لینک جای‌گذاری شد.'); return; }
+      } catch {}
+      setMessage('خواندن کلیپ‌بورد ممکن نشد؛ لینک را دستی وارد کنید.');
+    }
+  };
+
+  const openDownloadsFolder = async () => {
+    if (!Capacitor.isNativePlatform()) {
+      setMessage('باز کردن پوشه دانلود فقط در نسخه اندروید امکان‌پذیر است.');
+      return;
+    }
+    try {
+      await Filesystem.mkdir({ path: 'MediaGrab', directory: Directory.Documents, recursive: true });
+      await AppLauncher.openUrl({
+        url: 'content://com.android.externalstorage.documents/document/primary%3ADocuments%2FMediaGrab'
+      });
+      setMessage('در حال باز کردن پوشه Documents/MediaGrab هستیم.');
+    } catch {
+      setMessage('باز کردن خودکار پوشه ممکن نشد. پوشه Documents/MediaGrab را در برنامه Files گوشی باز کنید.');
+    }
   };
 
   const download = async () => {
@@ -72,7 +106,7 @@ export default function App() {
   };
 
   return <main className={dark ? 'app dark' : 'app light'}>
-    <header className="top"><div className="brand"><div className="logo"><Download size={25}/></div><div><b>MediaGrab</b><small>دریافت آسان رسانه</small></div></div><button className="theme" onClick={() => setDark(!dark)} aria-label="تغییر پوسته">{dark ? <Sun/> : <Moon/>}</button></header>
+    <header className="top"><div className="brand"><div className="logo"><Download size={25}/></div><div><b>MediaGrab</b><small>دریافت آسان رسانه</small></div></div><div className="top-actions"><button className="theme" onClick={openDownloadsFolder} aria-label="باز کردن پوشه دانلود" title="پوشه دانلود"><FolderOpen/></button><button className="theme" onClick={() => setDark(!dark)} aria-label="تغییر پوسته">{dark ? <Sun/> : <Moon/>}</button></div></header>
     <section className="hero"><span className="eyebrow">ساده، سریع و کاربردی</span><h1>لینک رو بده،<br/><em>دریافتش کن.</em></h1><p>لینک مستقیم فایل موردنظرت را وارد کن تا برای دریافت آماده شود.</p></section>
     <section className="panel"><label htmlFor="url">آدرس لینک</label><div className="input-wrap"><Link2 size={20}/><input id="url" type="url" dir="ltr" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://example.com/file.mp4"/><button className="paste" onClick={paste} title="جای‌گذاری"><Clipboard size={18}/></button></div><button className="download" onClick={download} disabled={busy || !url.trim()}>{busy ? 'در حال دریافت…' : <><Download size={19}/> دریافت فایل</>}</button><p className="status" role="status">{message}</p></section>
     <section className="notice"><ShieldCheck size={20}/><p>در نسخه اندروید، دانلود با سرویس بومی گوشی انجام می‌شود تا محدودیت CORS مرورگر مانع دریافت فایل‌های مستقیم نشود. فقط محتوایی را دریافت کنید که اجازه دسترسی و دانلود آن را دارید. پشتیبانی از YouTube و Facebook هنوز پیاده‌سازی نشده است.</p></section>
