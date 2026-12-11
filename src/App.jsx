@@ -10,6 +10,18 @@ function getFileName(url) {
   return raw.replace(/[\\\\/:*?"<>|\\x00-\\x1F]/g, '_').slice(0, 150) || 'mediagrab-file';
 }
 
+async function ensureDownloadFolder() {
+  try {
+    await Filesystem.stat({ path: 'MediaGrab', directory: Directory.Documents });
+  } catch {
+    await Filesystem.mkdir({
+      path: 'MediaGrab',
+      directory: Directory.Documents,
+      recursive: true
+    });
+  }
+}
+
 export default function App() {
   const [url, setUrl] = useState('');
   const [dark, setDark] = useState(true);
@@ -43,7 +55,7 @@ export default function App() {
       return;
     }
     try {
-      await Filesystem.mkdir({ path: 'MediaGrab', directory: Directory.Documents, recursive: true });
+      await ensureDownloadFolder();
       await AppLauncher.openUrl({
         url: 'content://com.android.externalstorage.documents/document/primary%3ADocuments%2FMediaGrab'
       });
@@ -63,7 +75,6 @@ export default function App() {
     const fileName = getFileName(parsed.href);
     try {
       if (Capacitor.isNativePlatform()) {
-        // Native Android/iOS transfer runs outside the WebView, so browser CORS does not apply.
         const permission = await Filesystem.checkPermissions();
         if (permission.publicStorage !== 'granted') {
           const requested = await Filesystem.requestPermissions();
@@ -71,12 +82,7 @@ export default function App() {
             throw new Error('اجازه ذخیره‌سازی داده نشد.');
           }
         }
-        // Ensure the destination folder exists before starting the native transfer.
-        await Filesystem.mkdir({
-          path: 'MediaGrab',
-          directory: Directory.Documents,
-          recursive: true
-        });
+        await ensureDownloadFolder();
         const result = await Filesystem.downloadFile({
           url: parsed.href,
           path: `MediaGrab/${fileName}`,
