@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { Clipboard as NativeClipboard } from '@capacitor/clipboard';
 import { AppLauncher } from '@capacitor/app-launcher';
@@ -10,7 +10,56 @@ function getFileName(url) {
   return raw.replace(/[\\\\/:*?"<>|\\x00-\\x1F]/g, '_').slice(0, 150) || 'mediagrab-file';
 }
 
-async function ensureDownloadFolder() {
+
+const MIME_EXTENSIONS = {
+  'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a',
+  'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav',
+  'audio/flac': 'flac', 'video/mp4': 'mp4', 'video/webm': 'webm',
+  'video/quicktime': 'mov', 'video/x-matroska': 'mkv',
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp',
+  'application/pdf': 'pdf'
+};
+
+function safeName(value) {
+  return decodeURIComponent(value || 'mediagrab-file')
+    .replace(/[\\\\/:*?"<>|\\x00-\\x1F]/g, '_').slice(0, 150);
+}
+
+function extensionOf(name) {
+  const match = name.match(/\\.([a-z0-9]{2,5})$/i);
+  return match ? match[1].toLowerCase() : '';
+}
+
+async function getRemoteFileInfo(url) {
+  const parsed = new URL(url);
+  let name = safeName(parsed.pathname.split('/').pop() || '');
+  let mime = '';
+  try {
+    const response = await CapacitorHttp.request({
+      url, method: 'HEAD', connectTimeout: 12000, readTimeout: 12000,
+      responseType: 'text'
+    });
+    const headers = Object.fromEntries(Object.entries(response.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));
+    mime = (headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const disposition = headers['content-disposition'] || '';
+    const encoded = disposition.match(/filename\\*=UTF-8''([^;]+)/i);
+    const plain = disposition.match(/filename="?([^";]+)"?/i);
+    if (encoded) name = safeName(decodeURIComponent(encoded[1]));
+    else if (plain) name = safeName(plain[1]);
+    if (response.status >= 400) throw new Error('سرور فایل را نپذیرفت: HTTP ' + response.status);
+    if (mime.startsWith('text/html') || mime.includes('json')) {
+      throw new Error('این لینک فایل رسانه‌ای نیست؛ سرور صفحه وب یا پاسخ خطا برگرداند.');
+    }
+  } catch (error) {
+    if (error?.message?.includes('فایل رسانه‌ای نیست') || error?.message?.includes('سرور فایل را نپذیرفت')) throw error;
+    // Some hosts do not support HEAD; use the URL filename as a fallback.
+  }
+  const ext = extensionOf(name);
+  if (!ext && MIME_EXTENSIONS[mime]) name = (name || 'mediagrab-file') + '.' + MIME_EXTENSIONS[mime];
+  if (!name || name === 'mediagrab-file') name = 'mediagrab-file' + (MIME_EXTENSIONS[mime] ? '.' + MIME_EXTENSIONS[mime] : '.bin');
+  return { name, mime };
+}
+\nasync function ensureDownloadFolder() {
   try {
     await Filesystem.stat({ path: 'MediaGrab', directory: Directory.Documents });
   } catch {
@@ -116,6 +165,6 @@ export default function App() {
     <section className="hero"><span className="eyebrow">ساده، سریع و کاربردی</span><h1>لینک رو بده،<br/><em>دریافتش کن.</em></h1><p>لینک مستقیم فایل موردنظرت را وارد کن تا برای دریافت آماده شود.</p></section>
     <section className="panel"><label htmlFor="url">آدرس لینک</label><div className="input-wrap"><Link2 size={20}/><input id="url" type="url" dir="ltr" value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://example.com/file.mp4"/><button className="paste" onClick={paste} title="جای‌گذاری"><Clipboard size={18}/></button></div><button className="download" onClick={download} disabled={busy || !url.trim()}>{busy ? 'در حال دریافت…' : <><Download size={19}/> دریافت فایل</>}</button><p className="status" role="status">{message}</p></section>
     <section className="notice"><ShieldCheck size={20}/><p>در نسخه اندروید، دانلود با سرویس بومی گوشی انجام می‌شود تا محدودیت CORS مرورگر مانع دریافت فایل‌های مستقیم نشود. فقط محتوایی را دریافت کنید که اجازه دسترسی و دانلود آن را دارید. پشتیبانی از YouTube و Facebook هنوز پیاده‌سازی نشده است.</p></section>
-    <footer><span>MediaGrab · نسخه آزمایشی</span><span><CircleHelp size={14}/> دانلود لینک مستقیم</span></footer>
+    <footer><span>MediaGrab · نسخه آزمایشی</span><span><CircleHelp size={14}/> دانلود لینک مستقیم با تشخیص نوع فایل</span></footer>
   </main>;
 }
