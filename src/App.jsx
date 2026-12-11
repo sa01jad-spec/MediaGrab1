@@ -37,6 +37,12 @@ export default function App() {
             throw new Error('اجازه ذخیره‌سازی داده نشد.');
           }
         }
+        // Ensure the destination folder exists before starting the native transfer.
+        await Filesystem.mkdir({
+          path: 'MediaGrab',
+          directory: Directory.Documents,
+          recursive: true
+        });
         const result = await Filesystem.downloadFile({
           url: parsed.href,
           path: `MediaGrab/${fileName}`,
