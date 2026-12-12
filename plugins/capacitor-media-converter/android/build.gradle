@@ -1,0 +1,16 @@
+apply plugin: 'com.android.library'
+
+android {
+    namespace "com.mediagrab.converter"
+    compileSdk rootProject.ext.compileSdkVersion
+
+    defaultConfig {
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+    }
+}
+
+dependencies {
+    implementation project(':capacitor-android')
+    implementation 'dev.ffmpegkit-maintained:ffmpeg-kit-full:8.1.9'
+}
