@@ -9,8 +9,8 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.OpenableColumns;
 
-import com.getcapacitor.ActivityCallback;
-import com.getcapacitor.ActivityResult;
+import androidx.activity.result.ActivityResult;
+import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -161,7 +161,7 @@ public class MediaConverterPlugin extends Plugin {
             }
             input.delete();
         }, null, statistics -> {
-            long elapsed = statistics.getTime();
+            long elapsed = (long) statistics.getTime();
             int percent = duration > 0 ? (int) Math.min(99, Math.max(0, (elapsed / 1000.0) * 100.0 / duration)) : 0;
             JSObject progress = new JSObject();
             progress.put("percent", percent);
