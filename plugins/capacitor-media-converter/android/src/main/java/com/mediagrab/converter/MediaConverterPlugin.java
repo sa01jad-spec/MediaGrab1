@@ -131,7 +131,7 @@ public class MediaConverterPlugin extends Plugin {
                     "-movflags", "+faststart", output.getAbsolutePath()};
         }
 
-        FFmpegKit.executeWithArgumentsAsync(args, session -> {
+        FFmpegSession running = FFmpegKit.executeWithArgumentsAsync(args, session -> {
             activeSessionId = -1;
             if (cancelled) {
                 output.delete();
@@ -169,6 +169,7 @@ public class MediaConverterPlugin extends Plugin {
             progress.put("speed", statistics.getSpeed());
             notifyListeners("conversionProgress", progress);
         });
+        activeSessionId = running.getSessionId();
     }
 
     @PluginMethod
