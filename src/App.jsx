@@ -59,7 +59,8 @@ async function getRemoteFileInfo(url) {
   if (!name || name === 'mediagrab-file') name = 'mediagrab-file' + (MIME_EXTENSIONS[mime] ? '.' + MIME_EXTENSIONS[mime] : '.bin');
   return { name, mime };
 }
-\nasync function ensureDownloadFolder() {
+
+async function ensureDownloadFolder() {
   try {
     await Filesystem.stat({ path: 'MediaGrab', directory: Directory.Documents });
   } catch {
