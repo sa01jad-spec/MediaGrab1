@@ -1,0 +1,26 @@
+{
+  "name": "@mediagrab/capacitor-media-converter",
+  "version": "1.0.0",
+  "description": "On-device Android media conversion plugin for MediaGrab",
+  "main": "src/index.js",
+  "types": "src/definitions.d.ts",
+  "files": [
+    "android",
+    "src"
+  ],
+  "keywords": [
+    "capacitor",
+    "android",
+    "ffmpeg",
+    "media-converter"
+  ],
+  "license": "LGPL-3.0",
+  "peerDependencies": {
+    "@capacitor/core": "^8.0.0"
+  },
+  "capacitor": {
+    "android": {
+      "src": "android"
+    }
+  }
+}
