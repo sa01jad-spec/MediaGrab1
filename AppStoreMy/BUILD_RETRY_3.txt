@@ -1,0 +1,1 @@
+Retry build with Android setup limited to platform-tools.
